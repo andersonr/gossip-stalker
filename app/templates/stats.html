@@ -1,0 +1,410 @@
+{% extends "base.html" %}
+
+{% block title %}Estatísticas{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h2><i class="fas fa-chart-line"></i> Estatísticas</h2>
+                <div class="d-flex gap-2">
+                    <select class="form-select" id="periodSelect" style="width: 150px;">
+                        <option value="7">Últimos 7 dias</option>
+                        <option value="30" selected>Últimos 30 dias</option>
+                        <option value="90">Últimos 90 dias</option>
+                    </select>
+                    <button class="btn btn-outline-primary" onclick="refreshStats()">
+                        <i class="fas fa-sync-alt"></i> Atualizar
+                    </button>
+                </div>
+            </div>
+
+            <!-- Métricas Principais -->
+            <div class="row mb-4">
+                <div class="col-lg-3 col-md-6 mb-3">
+                    <div class="card bg-primary text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h3>{{ total_profiles }}</h3>
+                                    <p class="mb-0">Total de Perfis</p>
+                                </div>
+                                <i class="fas fa-users fa-2x opacity-75"></i>
+                            </div>
+                            <div class="mt-2">
+                                <small class="opacity-75">
+                                    <i class="fas fa-check-circle"></i> {{ active_profiles }} ativos
+                                </small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-3 col-md-6 mb-3">
+                    <div class="card bg-success text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h3>{{ total_events }}</h3>
+                                    <p class="mb-0">Total de Eventos</p>
+                                </div>
+                                <i class="fas fa-exchange-alt fa-2x opacity-75"></i>
+                            </div>
+                            <div class="mt-2">
+                                <small class="opacity-75">
+                                    <i class="fas fa-calendar-day"></i> {{ events_today }} hoje
+                                </small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-3 col-md-6 mb-3">
+                    <div class="card bg-info text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h3>{{ avg_events_per_day }}</h3>
+                                    <p class="mb-0">Eventos/Dia (Média)</p>
+                                </div>
+                                <i class="fas fa-chart-bar fa-2x opacity-75"></i>
+                            </div>
+                            <div class="mt-2">
+                                <small class="opacity-75">
+                                    <i class="fas fa-trending-up"></i> Últimos 30 dias
+                                </small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-3 col-md-6 mb-3">
+                    <div class="card bg-warning text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h3>{{ monitoring_jobs_today }}</h3>
+                                    <p class="mb-0">Jobs Hoje</p>
+                                </div>
+                                <i class="fas fa-cogs fa-2x opacity-75"></i>
+                            </div>
+                            <div class="mt-2">
+                                <small class="opacity-75">
+                                    <i class="fas fa-clock"></i> {{ last_job_time or 'Nunca' }}
+                                </small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row">
+                <!-- Gráfico de Eventos Diários -->
+                <div class="col-lg-8 mb-4">
+                    <div class="card">
+                        <div class="card-header">
+                            <h5 class="mb-0"><i class="fas fa-chart-line"></i> Eventos Diários</h5>
+                        </div>
+                        <div class="card-body">
+                            <canvas id="dailyEventsChart" height="100"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Distribuição de Tipos de Eventos -->
+                <div class="col-lg-4 mb-4">
+                    <div class="card">
+                        <div class="card-header">
+                            <h5 class="mb-0"><i class="fas fa-chart-pie"></i> Distribuição de Eventos</h5>
+                        </div>
+                        <div class="card-body">
+                            <canvas id="eventTypeChart" height="200"></canvas>
+                            <div class="mt-3">
+                                <div class="d-flex justify-content-between mb-2">
+                                    <span><i class="fas fa-circle text-success"></i> Follows</span>
+                                    <span class="fw-bold">{{ event_distribution.follows }}%</span>
+                                </div>
+                                <div class="d-flex justify-content-between">
+                                    <span><i class="fas fa-circle text-danger"></i> Unfollows</span>
+                                    <span class="fw-bold">{{ event_distribution.unfollows }}%</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row">
+                <!-- Top Perfis Mais Ativos -->
+                <div class="col-lg-6 mb-4">
+                    <div class="card">
+                        <div class="card-header">
+                            <h5 class="mb-0"><i class="fas fa-fire"></i> Perfis Mais Ativos</h5>
+                        </div>
+                        <div class="card-body">
+                            {% if top_active_profiles %}
+                                <div class="list-group list-group-flush">
+                                    {% for profile in top_active_profiles %}
+                                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                                        <div class="d-flex align-items-center">
+                                            <div class="badge bg-primary me-3">{{ loop.index }}º</div>
+                                            <img src="{{ profile.profile_pic_url or '/static/default-avatar.png' }}" 
+                                                 alt="{{ profile.username }}" 
+                                                 class="rounded-circle me-3" 
+                                                 width="40" height="40">
+                                            <div>
+                                                <div class="fw-bold">
+                                                    <a href="{{ url_for('main.profile_detail', username=profile.username) }}" 
+                                                       class="text-decoration-none">
+                                                        @{{ profile.username }}
+                                                    </a>
+                                                    {% if profile.is_verified %}
+                                                        <i class="fas fa-check-circle text-primary ms-1"></i>
+                                                    {% endif %}
+                                                </div>
+                                                <small class="text-muted">{{ profile.full_name or 'Nome não disponível' }}</small>
+                                            </div>
+                                        </div>
+                                        <div class="text-end">
+                                            <span class="badge bg-warning text-dark">{{ profile.event_count }} eventos</span>
+                                            <br>
+                                            <small class="text-muted">{{ "{:,}".format(profile.followers_count) }} seguidores</small>
+                                        </div>
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                            {% else %}
+                                <div class="text-center py-4">
+                                    <i class="fas fa-info-circle fa-2x text-muted mb-3"></i>
+                                    <p class="text-muted">Nenhum dado de atividade disponível.</p>
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Top Perfis por Seguidores -->
+                <div class="col-lg-6 mb-4">
+                    <div class="card">
+                        <div class="card-header">
+                            <h5 class="mb-0"><i class="fas fa-crown"></i> Top Perfis por Seguidores</h5>
+                        </div>
+                        <div class="card-body">
+                            {% if top_followers_profiles %}
+                                <div class="list-group list-group-flush">
+                                    {% for profile in top_followers_profiles %}
+                                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                                        <div class="d-flex align-items-center">
+                                            <div class="badge bg-success me-3">{{ loop.index }}º</div>
+                                            <img src="{{ profile.profile_pic_url or '/static/default-avatar.png' }}" 
+                                                 alt="{{ profile.username }}" 
+                                                 class="rounded-circle me-3" 
+                                                 width="40" height="40">
+                                            <div>
+                                                <div class="fw-bold">
+                                                    <a href="{{ url_for('main.profile_detail', username=profile.username) }}" 
+                                                       class="text-decoration-none">
+                                                        @{{ profile.username }}
+                                                    </a>
+                                                    {% if profile.is_verified %}
+                                                        <i class="fas fa-check-circle text-primary ms-1"></i>
+                                                    {% endif %}
+                                                </div>
+                                                <small class="text-muted">{{ profile.full_name or 'Nome não disponível' }}</small>
+                                            </div>
+                                        </div>
+                                        <div class="text-end">
+                                            <span class="badge bg-primary">{{ "{:,}".format(profile.followers_count) }}</span>
+                                            <br>
+                                            <small class="text-muted">{{ "{:,}".format(profile.following_count) }} seguindo</small>
+                                        </div>
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                            {% else %}
+                                <div class="text-center py-4">
+                                    <i class="fas fa-info-circle fa-2x text-muted mb-3"></i>
+                                    <p class="text-muted">Nenhum perfil encontrado.</p>
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Estatísticas por Hora -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-clock"></i> Atividade por Hora do Dia</h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="hourlyActivityChart" height="80"></canvas>
+                </div>
+            </div>
+
+            <!-- Status do Sistema -->
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-server"></i> Status do Sistema</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-3">
+                            <div class="text-center">
+                                <div class="mb-2">
+                                    <i class="fas fa-database fa-2x {{ 'text-success' if system_status.database else 'text-danger' }}"></i>
+                                </div>
+                                <h6>Banco de Dados</h6>
+                                <span class="badge {{ 'bg-success' if system_status.database else 'bg-danger' }}">
+                                    {{ 'Online' if system_status.database else 'Offline' }}
+                                </span>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="text-center">
+                                <div class="mb-2">
+                                    <i class="fas fa-tasks fa-2x {{ 'text-success' if system_status.celery else 'text-danger' }}"></i>
+                                </div>
+                                <h6>Celery Worker</h6>
+                                <span class="badge {{ 'bg-success' if system_status.celery else 'bg-danger' }}">
+                                    {{ 'Ativo' if system_status.celery else 'Inativo' }}
+                                </span>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="text-center">
+                                <div class="mb-2">
+                                    <i class="fas fa-clock fa-2x {{ 'text-success' if system_status.scheduler else 'text-danger' }}"></i>
+                                </div>
+                                <h6>Agendador</h6>
+                                <span class="badge {{ 'bg-success' if system_status.scheduler else 'bg-danger' }}">
+                                    {{ 'Ativo' if system_status.scheduler else 'Inativo' }}
+                                </span>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="text-center">
+                                <div class="mb-2">
+                                    <i class="fab fa-instagram fa-2x {{ 'text-success' if system_status.instagram_api else 'text-danger' }}"></i>
+                                </div>
+                                <h6>Instagram API</h6>
+                                <span class="badge {{ 'bg-success' if system_status.instagram_api else 'bg-danger' }}">
+                                    {{ 'Conectado' if system_status.instagram_api else 'Desconectado' }}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+// Dados dos gráficos (normalmente viriam da API)
+const dailyEventsData = {
+    labels: {{ daily_events_labels | tojson }},
+    datasets: [{
+        label: 'Follows',
+        data: {{ daily_follows_data | tojson }},
+        borderColor: 'rgb(25, 135, 84)',
+        backgroundColor: 'rgba(25, 135, 84, 0.1)',
+        tension: 0.4
+    }, {
+        label: 'Unfollows',
+        data: {{ daily_unfollows_data | tojson }},
+        borderColor: 'rgb(220, 53, 69)',
+        backgroundColor: 'rgba(220, 53, 69, 0.1)',
+        tension: 0.4
+    }]
+};
+
+// Gráfico de Eventos Diários
+const dailyEventsCtx = document.getElementById('dailyEventsChart').getContext('2d');
+new Chart(dailyEventsCtx, {
+    type: 'line',
+    data: dailyEventsData,
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+            y: {
+                beginAtZero: true
+            }
+        },
+        plugins: {
+            legend: {
+                position: 'top'
+            }
+        }
+    }
+});
+
+// Gráfico de Distribuição de Eventos
+const eventTypeCtx = document.getElementById('eventTypeChart').getContext('2d');
+new Chart(eventTypeCtx, {
+    type: 'doughnut',
+    data: {
+        labels: ['Follows', 'Unfollows'],
+        datasets: [{
+            data: [{{ event_distribution.follows }}, {{ event_distribution.unfollows }}],
+            backgroundColor: [
+                'rgb(25, 135, 84)',
+                'rgb(220, 53, 69)'
+            ]
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: {
+                display: false
+            }
+        }
+    }
+});
+
+// Gráfico de Atividade por Hora
+const hourlyActivityCtx = document.getElementById('hourlyActivityChart').getContext('2d');
+new Chart(hourlyActivityCtx, {
+    type: 'bar',
+    data: {
+        labels: Array.from({length: 24}, (_, i) => `${i}:00`),
+        datasets: [{
+            label: 'Eventos por Hora',
+            data: {{ hourly_activity_data | tojson }},
+            backgroundColor: 'rgba(13, 110, 253, 0.8)',
+            borderColor: 'rgb(13, 110, 253)',
+            borderWidth: 1
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+            y: {
+                beginAtZero: true
+            }
+        },
+        plugins: {
+            legend: {
+                display: false
+            }
+        }
+    }
+});
+
+function refreshStats() {
+    // Recarregar a página ou fazer chamada AJAX para atualizar dados
+    location.reload();
+}
+
+// Atualizar período
+document.getElementById('periodSelect').addEventListener('change', function() {
+    const period = this.value;
+    const url = new URL(window.location);
+    url.searchParams.set('period', period);
+    window.location = url;
+});
+</script>
+{% endblock %}

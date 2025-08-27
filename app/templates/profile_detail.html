@@ -1,0 +1,248 @@
+{% extends "base.html" %}
+
+{% block title %}{{ profile.username }} - Detalhes do Perfil{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <!-- Cabeçalho do Perfil -->
+            <div class="card mb-4">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-auto">
+                            <img src="{{ profile.profile_pic_url or '/static/default-avatar.png' }}" 
+                                 alt="{{ profile.username }}" 
+                                 class="rounded-circle" 
+                                 width="80" height="80">
+                        </div>
+                        <div class="col">
+                            <h2 class="mb-1">
+                                @{{ profile.username }}
+                                {% if profile.is_verified %}
+                                    <i class="fas fa-check-circle text-primary ms-2" title="Verificado"></i>
+                                {% endif %}
+                            </h2>
+                            <h5 class="text-muted mb-2">{{ profile.full_name or 'Nome não disponível' }}</h5>
+                            <p class="mb-2">{{ profile.bio or 'Biografia não disponível' }}</p>
+                            <div class="d-flex gap-3">
+                                <span><strong>{{ "{:,}".format(profile.followers_count) }}</strong> seguidores</span>
+                                <span><strong>{{ "{:,}".format(profile.following_count) }}</strong> seguindo</span>
+                                <span><strong>{{ "{:,}".format(profile.posts_count) }}</strong> posts</span>
+                            </div>
+                        </div>
+                        <div class="col-auto">
+                            <div class="d-flex flex-column gap-2">
+                                <a href="https://instagram.com/{{ profile.username }}" 
+                                   target="_blank" 
+                                   class="btn btn-primary">
+                                    <i class="fab fa-instagram"></i> Ver no Instagram
+                                </a>
+                                <span class="badge {{ 'bg-success' if profile.is_active else 'bg-danger' }}">
+                                    {{ 'Ativo' if profile.is_active else 'Inativo' }}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Estatísticas Recentes -->
+            <div class="row mb-4">
+                <div class="col-md-3">
+                    <div class="card bg-success text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h4>{{ follow_stats.new_follows }}</h4>
+                                    <p class="mb-0">Novos Follows (30d)</p>
+                                </div>
+                                <i class="fas fa-user-plus fa-2x opacity-75"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card bg-danger text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h4>{{ follow_stats.unfollows }}</h4>
+                                    <p class="mb-0">Unfollows (30d)</p>
+                                </div>
+                                <i class="fas fa-user-minus fa-2x opacity-75"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card bg-info text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h4>{{ follow_stats.total_events }}</h4>
+                                    <p class="mb-0">Total Eventos</p>
+                                </div>
+                                <i class="fas fa-chart-line fa-2x opacity-75"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card bg-warning text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h4>{{ follow_stats.activity_score }}</h4>
+                                    <p class="mb-0">Score Atividade</p>
+                                </div>
+                                <i class="fas fa-fire fa-2x opacity-75"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Eventos Recentes -->
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">Eventos Recentes</h5>
+                    <div class="btn-group btn-group-sm">
+                        <button class="btn btn-outline-primary active" data-filter="all">Todos</button>
+                        <button class="btn btn-outline-success" data-filter="follow">Follows</button>
+                        <button class="btn btn-outline-danger" data-filter="unfollow">Unfollows</button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    {% if recent_events %}
+                        <div class="timeline">
+                            {% for event in recent_events %}
+                            <div class="timeline-item" data-event-type="{{ event.event_type }}">
+                                <div class="timeline-marker {{ 'bg-success' if event.event_type == 'follow' else 'bg-danger' }}">
+                                    <i class="fas {{ 'fa-user-plus' if event.event_type == 'follow' else 'fa-user-minus' }} text-white"></i>
+                                </div>
+                                <div class="timeline-content">
+                                    <div class="d-flex justify-content-between align-items-start">
+                                        <div>
+                                            <h6 class="mb-1">
+                                                {% if event.event_type == 'follow' %}
+                                                    <span class="text-success">Começou a seguir</span>
+                                                {% else %}
+                                                    <span class="text-danger">Parou de seguir</span>
+                                                {% endif %}
+                                                <a href="{{ url_for('main.profile_detail', username=event.following.username) }}" 
+                                                   class="text-decoration-none fw-bold">
+                                                    @{{ event.following.username }}
+                                                </a>
+                                            </h6>
+                                            <p class="mb-1 text-muted">{{ event.following.full_name or 'Nome não disponível' }}</p>
+                                            <small class="text-muted">
+                                                <i class="fas fa-clock"></i> {{ event.detected_at.strftime('%d/%m/%Y às %H:%M') }}
+                                            </small>
+                                        </div>
+                                        <div class="text-end">
+                                            <img src="{{ event.following.profile_pic_url or '/static/default-avatar.png' }}" 
+                                                 alt="{{ event.following.username }}" 
+                                                 class="rounded-circle" 
+                                                 width="40" height="40">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        
+                        {% if recent_events|length >= 20 %}
+                        <div class="text-center mt-3">
+                            <a href="{{ url_for('main.events', follower_id=profile.id) }}" class="btn btn-outline-primary">
+                                Ver Todos os Eventos
+                            </a>
+                        </div>
+                        {% endif %}
+                    {% else %}
+                        <div class="text-center py-4">
+                            <i class="fas fa-inbox fa-3x text-muted mb-3"></i>
+                            <h5 class="text-muted">Nenhum evento encontrado</h5>
+                            <p class="text-muted">Este perfil ainda não possui eventos de follow/unfollow registrados.</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.timeline {
+    position: relative;
+    padding-left: 30px;
+}
+
+.timeline-item {
+    position: relative;
+    margin-bottom: 30px;
+    padding-left: 40px;
+}
+
+.timeline-item:not(:last-child)::before {
+    content: '';
+    position: absolute;
+    left: 15px;
+    top: 40px;
+    bottom: -30px;
+    width: 2px;
+    background: #dee2e6;
+}
+
+.timeline-marker {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 3px solid #fff;
+    box-shadow: 0 0 0 3px #dee2e6;
+}
+
+.timeline-content {
+    background: #f8f9fa;
+    border-radius: 8px;
+    padding: 15px;
+    border-left: 4px solid #dee2e6;
+}
+
+.timeline-item[data-event-type="follow"] .timeline-content {
+    border-left-color: #198754;
+}
+
+.timeline-item[data-event-type="unfollow"] .timeline-content {
+    border-left-color: #dc3545;
+}
+</style>
+
+<script>
+// Filtro de eventos
+document.querySelectorAll('[data-filter]').forEach(button => {
+    button.addEventListener('click', function() {
+        const filter = this.dataset.filter;
+        
+        // Atualizar botões ativos
+        document.querySelectorAll('[data-filter]').forEach(btn => btn.classList.remove('active'));
+        this.classList.add('active');
+        
+        // Filtrar eventos
+        document.querySelectorAll('.timeline-item').forEach(item => {
+            if (filter === 'all' || item.dataset.eventType === filter) {
+                item.style.display = 'block';
+            } else {
+                item.style.display = 'none';
+            }
+        });
+    });
+});
+</script>
+{% endblock %}

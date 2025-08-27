@@ -1,0 +1,380 @@
+{% extends "base.html" %}
+
+{% block title %}Relatórios Diários{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h2><i class="fas fa-chart-bar"></i> Relatórios Diários</h2>
+                <div class="d-flex gap-2">
+                    <input type="date" class="form-control" id="dateFilter" style="width: 150px;">
+                    <button class="btn btn-primary" onclick="generateReport()">
+                        <i class="fas fa-plus"></i> Gerar Relatório
+                    </button>
+                </div>
+            </div>
+
+            <!-- Estatísticas Gerais -->
+            <div class="row mb-4">
+                <div class="col-md-3">
+                    <div class="card bg-primary text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h4>{{ reports.total }}</h4>
+                                    <p class="mb-0">Total de Relatórios</p>
+                                </div>
+                                <i class="fas fa-file-alt fa-2x opacity-75"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card bg-success text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h4>{{ latest_report.total_follows if latest_report else 0 }}</h4>
+                                    <p class="mb-0">Follows (Último Relatório)</p>
+                                </div>
+                                <i class="fas fa-user-plus fa-2x opacity-75"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card bg-danger text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h4>{{ latest_report.total_unfollows if latest_report else 0 }}</h4>
+                                    <p class="mb-0">Unfollows (Último Relatório)</p>
+                                </div>
+                                <i class="fas fa-user-minus fa-2x opacity-75"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card bg-info text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h4>{{ avg_daily_events }}</h4>
+                                    <p class="mb-0">Média Eventos/Dia</p>
+                                </div>
+                                <i class="fas fa-chart-line fa-2x opacity-75"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Lista de Relatórios -->
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">Relatórios Disponíveis</h5>
+                </div>
+                <div class="card-body p-0">
+                    {% if reports.items %}
+                        <div class="table-responsive">
+                            <table class="table table-hover mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Data</th>
+                                        <th>Total Follows</th>
+                                        <th>Total Unfollows</th>
+                                        <th>Eventos Notáveis</th>
+                                        <th>Top Ganhadores</th>
+                                        <th>Top Perdedores</th>
+                                        <th>Ações</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for report in reports.items %}
+                                    <tr>
+                                        <td>
+                                            <div class="fw-bold">{{ report.report_date.strftime('%d/%m/%Y') }}</div>
+                                            <small class="text-muted">{{ report.report_date.strftime('%A') }}</small>
+                                        </td>
+                                        <td>
+                                            <span class="badge bg-success fs-6">{{ report.total_follows }}</span>
+                                        </td>
+                                        <td>
+                                            <span class="badge bg-danger fs-6">{{ report.total_unfollows }}</span>
+                                        </td>
+                                        <td>
+                                            {% if report.notable_events %}
+                                                {% set notable = report.notable_events | from_json %}
+                                                <div class="d-flex flex-wrap gap-1">
+                                                    {% if notable.high_activity_profiles %}
+                                                        <span class="badge bg-warning text-dark" title="Perfis com alta atividade">
+                                                            <i class="fas fa-fire"></i> {{ notable.high_activity_profiles | length }}
+                                                        </span>
+                                                    {% endif %}
+                                                    {% if notable.celebrity_interactions %}
+                                                        <span class="badge bg-info" title="Interações entre celebridades">
+                                                            <i class="fas fa-star"></i> {{ notable.celebrity_interactions | length }}
+                                                        </span>
+                                                    {% endif %}
+                                                </div>
+                                            {% else %}
+                                                <span class="text-muted">-</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {% if report.top_followers_gained %}
+                                                {% set top_gained = report.top_followers_gained | from_json %}
+                                                <div class="d-flex align-items-center">
+                                                    {% if top_gained %}
+                                                        <img src="{{ top_gained[0].profile_pic_url or '/static/default-avatar.png' }}" 
+                                                             alt="{{ top_gained[0].username }}" 
+                                                             class="rounded-circle me-2" 
+                                                             width="24" height="24">
+                                                        <small>
+                                                            @{{ top_gained[0].username }}<br>
+                                                            <span class="text-success">+{{ top_gained[0].new_followers }}</span>
+                                                        </small>
+                                                    {% endif %}
+                                                </div>
+                                            {% else %}
+                                                <span class="text-muted">-</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {% if report.top_followers_lost %}
+                                                {% set top_lost = report.top_followers_lost | from_json %}
+                                                <div class="d-flex align-items-center">
+                                                    {% if top_lost %}
+                                                        <img src="{{ top_lost[0].profile_pic_url or '/static/default-avatar.png' }}" 
+                                                             alt="{{ top_lost[0].username }}" 
+                                                             class="rounded-circle me-2" 
+                                                             width="24" height="24">
+                                                        <small>
+                                                            @{{ top_lost[0].username }}<br>
+                                                            <span class="text-danger">-{{ top_lost[0].followers_lost }}</span>
+                                                        </small>
+                                                    {% endif %}
+                                                </div>
+                                            {% else %}
+                                                <span class="text-muted">-</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            <div class="btn-group btn-group-sm">
+                                                <a href="{{ url_for('main.report_detail', report_date=report.report_date.strftime('%Y-%m-%d')) }}" 
+                                                   class="btn btn-outline-primary" title="Ver Detalhes">
+                                                    <i class="fas fa-eye"></i>
+                                                </a>
+                                                <button class="btn btn-outline-secondary" 
+                                                        onclick="downloadReport('{{ report.report_date.strftime('%Y-%m-%d') }}')" 
+                                                        title="Baixar Relatório">
+                                                    <i class="fas fa-download"></i>
+                                                </button>
+                                                <button class="btn btn-outline-info" 
+                                                        onclick="shareReport('{{ report.report_date.strftime('%Y-%m-%d') }}')" 
+                                                        title="Compartilhar">
+                                                    <i class="fas fa-share"></i>
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <div class="text-center py-5">
+                            <i class="fas fa-chart-bar fa-3x text-muted mb-3"></i>
+                            <h5 class="text-muted">Nenhum relatório encontrado</h5>
+                            <p class="text-muted">Ainda não há relatórios diários gerados. Clique em "Gerar Relatório" para criar o primeiro.</p>
+                            <button class="btn btn-primary" onclick="generateReport()">
+                                <i class="fas fa-plus"></i> Gerar Primeiro Relatório
+                            </button>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Paginação -->
+            {% if reports.pages > 1 %}
+            <nav aria-label="Navegação de páginas" class="mt-4">
+                <ul class="pagination justify-content-center">
+                    {% if reports.has_prev %}
+                        <li class="page-item">
+                            <a class="page-link" href="{{ url_for('main.reports', page=reports.prev_num) }}">
+                                <i class="fas fa-chevron-left"></i> Anterior
+                            </a>
+                        </li>
+                    {% endif %}
+                    
+                    {% for page_num in reports.iter_pages() %}
+                        {% if page_num %}
+                            {% if page_num != reports.page %}
+                                <li class="page-item">
+                                    <a class="page-link" href="{{ url_for('main.reports', page=page_num) }}">{{ page_num }}</a>
+                                </li>
+                            {% else %}
+                                <li class="page-item active">
+                                    <span class="page-link">{{ page_num }}</span>
+                                </li>
+                            {% endif %}
+                        {% else %}
+                            <li class="page-item disabled">
+                                <span class="page-link">...</span>
+                            </li>
+                        {% endif %}
+                    {% endfor %}
+                    
+                    {% if reports.has_next %}
+                        <li class="page-item">
+                            <a class="page-link" href="{{ url_for('main.reports', page=reports.next_num) }}">
+                                Próxima <i class="fas fa-chevron-right"></i>
+                            </a>
+                        </li>
+                    {% endif %}
+                </ul>
+            </nav>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Modal para Gerar Relatório -->
+<div class="modal fade" id="generateReportModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Gerar Novo Relatório</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="generateReportForm">
+                    <div class="mb-3">
+                        <label for="reportDate" class="form-label">Data do Relatório</label>
+                        <input type="date" class="form-control" id="reportDate" required>
+                    </div>
+                    <div class="mb-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="includeNotable" checked>
+                            <label class="form-check-label" for="includeNotable">
+                                Incluir eventos notáveis
+                            </label>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="includeTopProfiles" checked>
+                            <label class="form-check-label" for="includeTopProfiles">
+                                Incluir top perfis (ganhadores/perdedores)
+                            </label>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-primary" onclick="submitGenerateReport()">
+                    <i class="fas fa-cog fa-spin d-none" id="generateSpinner"></i>
+                    Gerar Relatório
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function generateReport() {
+    // Definir data de hoje como padrão
+    document.getElementById('reportDate').valueAsDate = new Date();
+    
+    // Mostrar modal
+    const modal = new bootstrap.Modal(document.getElementById('generateReportModal'));
+    modal.show();
+}
+
+function submitGenerateReport() {
+    const form = document.getElementById('generateReportForm');
+    const date = document.getElementById('reportDate').value;
+    const includeNotable = document.getElementById('includeNotable').checked;
+    const includeTopProfiles = document.getElementById('includeTopProfiles').checked;
+    
+    if (!date) {
+        alert('Por favor, selecione uma data.');
+        return;
+    }
+    
+    // Mostrar spinner
+    const spinner = document.getElementById('generateSpinner');
+    spinner.classList.remove('d-none');
+    
+    // Simular geração de relatório (substituir por chamada real à API)
+    fetch('/api/reports/generate', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            date: date,
+            include_notable: includeNotable,
+            include_top_profiles: includeTopProfiles
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        spinner.classList.add('d-none');
+        if (data.success) {
+            // Fechar modal e recarregar página
+            bootstrap.Modal.getInstance(document.getElementById('generateReportModal')).hide();
+            location.reload();
+        } else {
+            alert('Erro ao gerar relatório: ' + data.message);
+        }
+    })
+    .catch(error => {
+        spinner.classList.add('d-none');
+        alert('Erro ao gerar relatório: ' + error.message);
+    });
+}
+
+function downloadReport(date) {
+    window.open(`/api/reports/${date}/download`, '_blank');
+}
+
+function shareReport(date) {
+    const url = `${window.location.origin}/reports/${date}`;
+    
+    if (navigator.share) {
+        navigator.share({
+            title: `Relatório do dia ${date}`,
+            url: url
+        });
+    } else {
+        // Fallback para copiar URL
+        navigator.clipboard.writeText(url).then(() => {
+            alert('Link copiado para a área de transferência!');
+        });
+    }
+}
+
+// Filtro por data
+document.getElementById('dateFilter').addEventListener('change', function() {
+    const selectedDate = this.value;
+    const rows = document.querySelectorAll('tbody tr');
+    
+    rows.forEach(row => {
+        const reportDate = row.querySelector('td:first-child .fw-bold').textContent;
+        const [day, month, year] = reportDate.split('/');
+        const formattedDate = `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+        
+        if (!selectedDate || formattedDate === selectedDate) {
+            row.style.display = '';
+        } else {
+            row.style.display = 'none';
+        }
+    });
+});
+</script>
+{% endblock %}

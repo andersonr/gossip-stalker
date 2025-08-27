@@ -1,0 +1,379 @@
+{% extends "base.html" %}
+
+{% block title %}Relatório do dia {{ report.report_date.strftime('%d/%m/%Y') }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <!-- Cabeçalho do Relatório -->
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <div>
+                    <h2><i class="fas fa-chart-bar"></i> Relatório Diário</h2>
+                    <p class="text-muted mb-0">{{ report.report_date.strftime('%A, %d de %B de %Y') }}</p>
+                </div>
+                <div class="d-flex gap-2">
+                    <button class="btn btn-outline-secondary" onclick="downloadReport()">
+                        <i class="fas fa-download"></i> Baixar
+                    </button>
+                    <button class="btn btn-outline-info" onclick="shareReport()">
+                        <i class="fas fa-share"></i> Compartilhar
+                    </button>
+                    <a href="{{ url_for('main.reports') }}" class="btn btn-outline-primary">
+                        <i class="fas fa-arrow-left"></i> Voltar
+                    </a>
+                </div>
+            </div>
+
+            <!-- Resumo Executivo -->
+            <div class="row mb-4">
+                <div class="col-md-3">
+                    <div class="card bg-success text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h3>{{ report.total_follows }}</h3>
+                                    <p class="mb-0">Novos Follows</p>
+                                </div>
+                                <i class="fas fa-user-plus fa-2x opacity-75"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card bg-danger text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h3>{{ report.total_unfollows }}</h3>
+                                    <p class="mb-0">Unfollows</p>
+                                </div>
+                                <i class="fas fa-user-minus fa-2x opacity-75"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card bg-primary text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h3>{{ report.total_follows + report.total_unfollows }}</h3>
+                                    <p class="mb-0">Total de Eventos</p>
+                                </div>
+                                <i class="fas fa-exchange-alt fa-2x opacity-75"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card bg-info text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h3>{{ active_profiles_count }}</h3>
+                                    <p class="mb-0">Perfis Ativos</p>
+                                </div>
+                                <i class="fas fa-users fa-2x opacity-75"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row">
+                <!-- Eventos Notáveis -->
+                <div class="col-lg-6 mb-4">
+                    <div class="card h-100">
+                        <div class="card-header">
+                            <h5 class="mb-0"><i class="fas fa-star"></i> Eventos Notáveis</h5>
+                        </div>
+                        <div class="card-body">
+                            {% if report.notable_events %}
+                                {% set notable = report.notable_events | from_json %}
+                                
+                                <!-- Perfis com Alta Atividade -->
+                                {% if notable.high_activity_profiles %}
+                                <div class="mb-4">
+                                    <h6 class="text-warning"><i class="fas fa-fire"></i> Perfis com Alta Atividade</h6>
+                                    <div class="list-group list-group-flush">
+                                        {% for profile in notable.high_activity_profiles[:5] %}
+                                        <div class="list-group-item d-flex justify-content-between align-items-center">
+                                            <div class="d-flex align-items-center">
+                                                <img src="{{ profile.profile_pic_url or '/static/default-avatar.png' }}" 
+                                                     alt="{{ profile.username }}" 
+                                                     class="rounded-circle me-3" 
+                                                     width="40" height="40">
+                                                <div>
+                                                    <div class="fw-bold">@{{ profile.username }}</div>
+                                                    <small class="text-muted">{{ profile.full_name or 'Nome não disponível' }}</small>
+                                                </div>
+                                            </div>
+                                            <span class="badge bg-warning text-dark">{{ profile.activity_count }} eventos</span>
+                                        </div>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+                                {% endif %}
+                                
+                                <!-- Interações entre Celebridades -->
+                                {% if notable.celebrity_interactions %}
+                                <div class="mb-4">
+                                    <h6 class="text-info"><i class="fas fa-star"></i> Interações entre Celebridades</h6>
+                                    <div class="list-group list-group-flush">
+                                        {% for interaction in notable.celebrity_interactions[:5] %}
+                                        <div class="list-group-item">
+                                            <div class="d-flex justify-content-between align-items-center">
+                                                <div class="d-flex align-items-center">
+                                                    <img src="{{ interaction.follower.profile_pic_url or '/static/default-avatar.png' }}" 
+                                                         alt="{{ interaction.follower.username }}" 
+                                                         class="rounded-circle me-2" 
+                                                         width="32" height="32">
+                                                    <span class="fw-bold">@{{ interaction.follower.username }}</span>
+                                                    <i class="fas fa-arrow-right mx-2 text-muted"></i>
+                                                    <img src="{{ interaction.following.profile_pic_url or '/static/default-avatar.png' }}" 
+                                                         alt="{{ interaction.following.username }}" 
+                                                         class="rounded-circle me-2" 
+                                                         width="32" height="32">
+                                                    <span class="fw-bold">@{{ interaction.following.username }}</span>
+                                                </div>
+                                                <span class="badge {{ 'bg-success' if interaction.event_type == 'follow' else 'bg-danger' }}">
+                                                    {{ 'Follow' if interaction.event_type == 'follow' else 'Unfollow' }}
+                                                </span>
+                                            </div>
+                                        </div>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+                                {% endif %}
+                            {% else %}
+                                <div class="text-center py-4">
+                                    <i class="fas fa-info-circle fa-2x text-muted mb-3"></i>
+                                    <p class="text-muted">Nenhum evento notável registrado para este dia.</p>
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Top Perfis -->
+                <div class="col-lg-6 mb-4">
+                    <div class="card h-100">
+                        <div class="card-header">
+                            <h5 class="mb-0"><i class="fas fa-trophy"></i> Top Perfis do Dia</h5>
+                        </div>
+                        <div class="card-body">
+                            <!-- Top Ganhadores de Seguidores -->
+                            {% if report.top_followers_gained %}
+                                {% set top_gained = report.top_followers_gained | from_json %}
+                                <div class="mb-4">
+                                    <h6 class="text-success"><i class="fas fa-arrow-up"></i> Mais Seguidos</h6>
+                                    <div class="list-group list-group-flush">
+                                        {% for profile in top_gained[:5] %}
+                                        <div class="list-group-item d-flex justify-content-between align-items-center">
+                                            <div class="d-flex align-items-center">
+                                                <div class="badge bg-success me-3">{{ loop.index }}º</div>
+                                                <img src="{{ profile.profile_pic_url or '/static/default-avatar.png' }}" 
+                                                     alt="{{ profile.username }}" 
+                                                     class="rounded-circle me-3" 
+                                                     width="40" height="40">
+                                                <div>
+                                                    <div class="fw-bold">
+                                                        <a href="{{ url_for('main.profile_detail', username=profile.username) }}" 
+                                                           class="text-decoration-none">
+                                                            @{{ profile.username }}
+                                                        </a>
+                                                    </div>
+                                                    <small class="text-muted">{{ profile.full_name or 'Nome não disponível' }}</small>
+                                                </div>
+                                            </div>
+                                            <span class="badge bg-success">+{{ profile.new_followers }}</span>
+                                        </div>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+                            {% endif %}
+                            
+                            <!-- Top Perdedores de Seguidores -->
+                            {% if report.top_followers_lost %}
+                                {% set top_lost = report.top_followers_lost | from_json %}
+                                <div class="mb-4">
+                                    <h6 class="text-danger"><i class="fas fa-arrow-down"></i> Mais Unfollows Recebidos</h6>
+                                    <div class="list-group list-group-flush">
+                                        {% for profile in top_lost[:5] %}
+                                        <div class="list-group-item d-flex justify-content-between align-items-center">
+                                            <div class="d-flex align-items-center">
+                                                <div class="badge bg-danger me-3">{{ loop.index }}º</div>
+                                                <img src="{{ profile.profile_pic_url or '/static/default-avatar.png' }}" 
+                                                     alt="{{ profile.username }}" 
+                                                     class="rounded-circle me-3" 
+                                                     width="40" height="40">
+                                                <div>
+                                                    <div class="fw-bold">
+                                                        <a href="{{ url_for('main.profile_detail', username=profile.username) }}" 
+                                                           class="text-decoration-none">
+                                                            @{{ profile.username }}
+                                                        </a>
+                                                    </div>
+                                                    <small class="text-muted">{{ profile.full_name or 'Nome não disponível' }}</small>
+                                                </div>
+                                            </div>
+                                            <span class="badge bg-danger">-{{ profile.followers_lost }}</span>
+                                        </div>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Eventos Detalhados -->
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0"><i class="fas fa-list"></i> Todos os Eventos do Dia</h5>
+                    <div class="btn-group btn-group-sm">
+                        <button class="btn btn-outline-primary active" data-filter="all">Todos</button>
+                        <button class="btn btn-outline-success" data-filter="follow">Follows</button>
+                        <button class="btn btn-outline-danger" data-filter="unfollow">Unfollows</button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    {% if events %}
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Hora</th>
+                                        <th>Tipo</th>
+                                        <th>Quem Seguiu/Parou</th>
+                                        <th>Quem Foi Seguido/Parou</th>
+                                        <th>Ações</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for event in events %}
+                                    <tr data-event-type="{{ event.event_type }}">
+                                        <td>
+                                            <small class="text-muted">{{ event.detected_at.strftime('%H:%M:%S') }}</small>
+                                        </td>
+                                        <td>
+                                            {% if event.event_type == 'follow' %}
+                                                <span class="badge bg-success">
+                                                    <i class="fas fa-user-plus"></i> Follow
+                                                </span>
+                                            {% else %}
+                                                <span class="badge bg-danger">
+                                                    <i class="fas fa-user-minus"></i> Unfollow
+                                                </span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            <div class="d-flex align-items-center">
+                                                <img src="{{ event.follower.profile_pic_url or '/static/default-avatar.png' }}" 
+                                                     alt="{{ event.follower.username }}" 
+                                                     class="rounded-circle me-2" 
+                                                     width="32" height="32">
+                                                <div>
+                                                    <div class="fw-bold">
+                                                        <a href="{{ url_for('main.profile_detail', username=event.follower.username) }}" 
+                                                           class="text-decoration-none">
+                                                            @{{ event.follower.username }}
+                                                        </a>
+                                                    </div>
+                                                    <small class="text-muted">{{ event.follower.full_name or 'Nome não disponível' }}</small>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <div class="d-flex align-items-center">
+                                                <img src="{{ event.following.profile_pic_url or '/static/default-avatar.png' }}" 
+                                                     alt="{{ event.following.username }}" 
+                                                     class="rounded-circle me-2" 
+                                                     width="32" height="32">
+                                                <div>
+                                                    <div class="fw-bold">
+                                                        <a href="{{ url_for('main.profile_detail', username=event.following.username) }}" 
+                                                           class="text-decoration-none">
+                                                            @{{ event.following.username }}
+                                                        </a>
+                                                    </div>
+                                                    <small class="text-muted">{{ event.following.full_name or 'Nome não disponível' }}</small>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <div class="btn-group btn-group-sm">
+                                                <a href="{{ url_for('main.profile_detail', username=event.follower.username) }}" 
+                                                   class="btn btn-outline-primary" title="Ver Perfil Seguidor">
+                                                    <i class="fas fa-user"></i>
+                                                </a>
+                                                <a href="{{ url_for('main.profile_detail', username=event.following.username) }}" 
+                                                   class="btn btn-outline-secondary" title="Ver Perfil Seguido">
+                                                    <i class="fas fa-user-friends"></i>
+                                                </a>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <div class="text-center py-4">
+                            <i class="fas fa-inbox fa-3x text-muted mb-3"></i>
+                            <h5 class="text-muted">Nenhum evento encontrado</h5>
+                            <p class="text-muted">Não há eventos registrados para este dia.</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// Filtro de eventos
+document.querySelectorAll('[data-filter]').forEach(button => {
+    button.addEventListener('click', function() {
+        const filter = this.dataset.filter;
+        
+        // Atualizar botões ativos
+        document.querySelectorAll('[data-filter]').forEach(btn => btn.classList.remove('active'));
+        this.classList.add('active');
+        
+        // Filtrar eventos
+        document.querySelectorAll('tbody tr').forEach(row => {
+            if (filter === 'all' || row.dataset.eventType === filter) {
+                row.style.display = '';
+            } else {
+                row.style.display = 'none';
+            }
+        });
+    });
+});
+
+function downloadReport() {
+    const date = '{{ report.report_date.strftime("%Y-%m-%d") }}';
+    window.open(`/api/reports/${date}/download`, '_blank');
+}
+
+function shareReport() {
+    const date = '{{ report.report_date.strftime("%Y-%m-%d") }}';
+    const url = `${window.location.origin}/reports/${date}`;
+    
+    if (navigator.share) {
+        navigator.share({
+            title: `Relatório do dia ${date}`,
+            url: url
+        });
+    } else {
+        // Fallback para copiar URL
+        navigator.clipboard.writeText(url).then(() => {
+            alert('Link copiado para a área de transferência!');
+        });
+    }
+}
+</script>
+{% endblock %}

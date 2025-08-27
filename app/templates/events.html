@@ -1,0 +1,271 @@
+{% extends "base.html" %}
+
+{% block title %}Eventos de Follow/Unfollow{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h2><i class="fas fa-exchange-alt"></i> Eventos de Follow/Unfollow</h2>
+                <div class="d-flex gap-2">
+                    <select class="form-select" id="eventTypeFilter" style="width: 150px;">
+                        <option value="">Todos os Tipos</option>
+                        <option value="follow">Follows</option>
+                        <option value="unfollow">Unfollows</option>
+                    </select>
+                    <input type="date" class="form-control" id="dateFilter" style="width: 150px;">
+                    <input type="text" class="form-control" placeholder="Buscar perfil..." id="searchInput" style="width: 200px;">
+                </div>
+            </div>
+
+            <!-- Estatísticas do Dia -->
+            <div class="row mb-4">
+                <div class="col-md-3">
+                    <div class="card bg-primary text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h4>{{ events.total }}</h4>
+                                    <p class="mb-0">Total de Eventos</p>
+                                </div>
+                                <i class="fas fa-exchange-alt fa-2x opacity-75"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card bg-success text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h4>{{ today_stats.follows }}</h4>
+                                    <p class="mb-0">Follows Hoje</p>
+                                </div>
+                                <i class="fas fa-user-plus fa-2x opacity-75"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card bg-danger text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h4>{{ today_stats.unfollows }}</h4>
+                                    <p class="mb-0">Unfollows Hoje</p>
+                                </div>
+                                <i class="fas fa-user-minus fa-2x opacity-75"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card bg-info text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h4>{{ active_profiles_today }}</h4>
+                                    <p class="mb-0">Perfis Ativos Hoje</p>
+                                </div>
+                                <i class="fas fa-users fa-2x opacity-75"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Lista de Eventos -->
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">Lista de Eventos</h5>
+                </div>
+                <div class="card-body p-0">
+                    {% if events.items %}
+                        <div class="table-responsive">
+                            <table class="table table-hover mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Tipo</th>
+                                        <th>Quem Seguiu/Parou</th>
+                                        <th>Quem Foi Seguido/Parou</th>
+                                        <th>Data/Hora</th>
+                                        <th>Ações</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for event in events.items %}
+                                    <tr class="event-row" 
+                                        data-event-type="{{ event.event_type }}"
+                                        data-follower="{{ event.follower.username.lower() }}"
+                                        data-following="{{ event.following.username.lower() }}"
+                                        data-date="{{ event.detected_at.strftime('%Y-%m-%d') }}">
+                                        <td>
+                                            {% if event.event_type == 'follow' %}
+                                                <span class="badge bg-success">
+                                                    <i class="fas fa-user-plus"></i> Follow
+                                                </span>
+                                            {% else %}
+                                                <span class="badge bg-danger">
+                                                    <i class="fas fa-user-minus"></i> Unfollow
+                                                </span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            <div class="d-flex align-items-center">
+                                                <img src="{{ event.follower.profile_pic_url or '/static/default-avatar.png' }}" 
+                                                     alt="{{ event.follower.username }}" 
+                                                     class="rounded-circle me-2" 
+                                                     width="32" height="32">
+                                                <div>
+                                                    <div class="fw-bold">
+                                                        <a href="{{ url_for('main.profile_detail', username=event.follower.username) }}" 
+                                                           class="text-decoration-none">
+                                                            @{{ event.follower.username }}
+                                                        </a>
+                                                        {% if event.follower.is_verified %}
+                                                            <i class="fas fa-check-circle text-primary ms-1" title="Verificado"></i>
+                                                        {% endif %}
+                                                    </div>
+                                                    <small class="text-muted">{{ event.follower.full_name or 'Nome não disponível' }}</small>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <div class="d-flex align-items-center">
+                                                <img src="{{ event.following.profile_pic_url or '/static/default-avatar.png' }}" 
+                                                     alt="{{ event.following.username }}" 
+                                                     class="rounded-circle me-2" 
+                                                     width="32" height="32">
+                                                <div>
+                                                    <div class="fw-bold">
+                                                        <a href="{{ url_for('main.profile_detail', username=event.following.username) }}" 
+                                                           class="text-decoration-none">
+                                                            @{{ event.following.username }}
+                                                        </a>
+                                                        {% if event.following.is_verified %}
+                                                            <i class="fas fa-check-circle text-primary ms-1" title="Verificado"></i>
+                                                        {% endif %}
+                                                    </div>
+                                                    <small class="text-muted">{{ event.following.full_name or 'Nome não disponível' }}</small>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <div>
+                                                <div class="fw-bold">{{ event.detected_at.strftime('%d/%m/%Y') }}</div>
+                                                <small class="text-muted">{{ event.detected_at.strftime('%H:%M:%S') }}</small>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <div class="btn-group btn-group-sm">
+                                                <a href="{{ url_for('main.profile_detail', username=event.follower.username) }}" 
+                                                   class="btn btn-outline-primary" title="Ver Perfil Seguidor">
+                                                    <i class="fas fa-user"></i>
+                                                </a>
+                                                <a href="{{ url_for('main.profile_detail', username=event.following.username) }}" 
+                                                   class="btn btn-outline-secondary" title="Ver Perfil Seguido">
+                                                    <i class="fas fa-user-friends"></i>
+                                                </a>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <div class="text-center py-5">
+                            <i class="fas fa-inbox fa-3x text-muted mb-3"></i>
+                            <h5 class="text-muted">Nenhum evento encontrado</h5>
+                            <p class="text-muted">Não há eventos de follow/unfollow para exibir no momento.</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Paginação -->
+            {% if events.pages > 1 %}
+            <nav aria-label="Navegação de páginas" class="mt-4">
+                <ul class="pagination justify-content-center">
+                    {% if events.has_prev %}
+                        <li class="page-item">
+                            <a class="page-link" href="{{ url_for('main.events', page=events.prev_num) }}">
+                                <i class="fas fa-chevron-left"></i> Anterior
+                            </a>
+                        </li>
+                    {% endif %}
+                    
+                    {% for page_num in events.iter_pages() %}
+                        {% if page_num %}
+                            {% if page_num != events.page %}
+                                <li class="page-item">
+                                    <a class="page-link" href="{{ url_for('main.events', page=page_num) }}">{{ page_num }}</a>
+                                </li>
+                            {% else %}
+                                <li class="page-item active">
+                                    <span class="page-link">{{ page_num }}</span>
+                                </li>
+                            {% endif %}
+                        {% else %}
+                            <li class="page-item disabled">
+                                <span class="page-link">...</span>
+                            </li>
+                        {% endif %}
+                    {% endfor %}
+                    
+                    {% if events.has_next %}
+                        <li class="page-item">
+                            <a class="page-link" href="{{ url_for('main.events', page=events.next_num) }}">
+                                Próxima <i class="fas fa-chevron-right"></i>
+                            </a>
+                        </li>
+                    {% endif %}
+                </ul>
+            </nav>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<script>
+// Filtros
+function applyFilters() {
+    const eventType = document.getElementById('eventTypeFilter').value;
+    const date = document.getElementById('dateFilter').value;
+    const search = document.getElementById('searchInput').value.toLowerCase();
+    const rows = document.querySelectorAll('.event-row');
+    
+    rows.forEach(row => {
+        let show = true;
+        
+        // Filtro por tipo de evento
+        if (eventType && row.dataset.eventType !== eventType) {
+            show = false;
+        }
+        
+        // Filtro por data
+        if (date && row.dataset.date !== date) {
+            show = false;
+        }
+        
+        // Filtro por busca
+        if (search && 
+            !row.dataset.follower.includes(search) && 
+            !row.dataset.following.includes(search)) {
+            show = false;
+        }
+        
+        row.style.display = show ? '' : 'none';
+    });
+}
+
+// Event listeners para filtros
+document.getElementById('eventTypeFilter').addEventListener('change', applyFilters);
+document.getElementById('dateFilter').addEventListener('change', applyFilters);
+document.getElementById('searchInput').addEventListener('input', applyFilters);
+
+// Definir data de hoje como padrão
+document.getElementById('dateFilter').valueAsDate = new Date();
+</script>
+{% endblock %}
